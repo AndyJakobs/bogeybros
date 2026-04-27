@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <title>Disc Golf Klub - Intern</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        body { background-color: #0f172a; color: white; }
+        .hidden { display: none; }
+        .glass { background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body class="p-4">
+
+    <div id="login-screen" class="max-w-md mx-auto mt-20 p-8 glass rounded-2xl">
+        <h2 class="text-2xl font-bold mb-4 text-center">Klub Login</h2>
+        <input type="password" id="club-password" placeholder="Indtast klub-kode" class="w-full p-2 rounded bg-slate-800 border border-slate-600 mb-4">
+        <button onclick="checkLogin()" class="w-full bg-green-600 p-2 rounded font-bold">Log ind</button>
+        <p id="login-error" class="text-red-500 mt-2 hidden">Forkert kodeord!</p>
+    </div>
+
+    <div id="main-content" class="hidden max-w-4xl mx-auto">
+        <div class="flex justify-between items-center mb-8">
+            <h1 class="text-3xl font-bold">🥏 Klub Dashboard</h1>
+            <button onclick="logout()" class="text-sm text-slate-400 underline">Log ud</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="glass p-6 rounded-xl">
+                <h3 class="text-xl font-bold mb-4">Upload UDisc Scores</h3>
+                <input type="file" id="csv-file" accept=".csv" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-600 file:text-white hover:file:bg-green-700">
+            </div>
+
+            <div class="glass p-6 rounded-xl">
+                <h3 class="text-xl font-bold mb-4">Næste ture</h3>
+                <ul class="space-y-2 text-slate-300">
+                    <li>📅 Tirsdags-hygge v. Tilst (Kl. 17)</li>
+                    <li>🏆 Klubmesterskab (12. Maj)</li>
+                </ul>
+            </div>
+        </div>
+
+        <div id="scoreboard-container" class="mt-8 glass rounded-xl overflow-hidden hidden">
+            <table class="w-full text-left">
+                <thead class="bg-slate-800">
+                    <tr><th class="p-4">Spiller</th><th class="p-4">Score</th><th class="p-4">+/-</th></tr>
+                </thead>
+                <tbody id="scoreboard-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // 1. Tjek om man allerede er logget ind
+        if (localStorage.getItem('club_access') === 'true') {
+            showDashboard();
+        }
+
+        function checkLogin() {
+            const pass = document.getElementById('club-password').value;
+            // HER sætter du et simpelt password. 
+            // Det er ikke "bank-sikkerhed", men fint til en sportsklub.
+            if (pass === 'discgolf2024') { 
+                localStorage.setItem('club_access', 'true');
+                showDashboard();
+            } else {
+                document.getElementById('login-error').classList.remove('hidden');
+            }
+        }
+
+        function showDashboard() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-content').classList.remove('hidden');
+        }
+
+        function logout() {
+            localStorage.removeItem('club_access');
+            location.reload();
+        }
+
+        // 2. CSV LOGIK
+        document.getElementById('csv-file').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            Papa.parse(file, {
+                header: true,
+                complete: function(results) {
+                    displayScores(results.data);
+                    saveToNordicWay(results.data);
+                }
+            });
+        });
+
+        function displayScores(data) {
+            const body = document.getElementById('scoreboard-body');
+            document.getElementById('scoreboard-container').classList.remove('hidden');
+            body.innerHTML = '';
+            data.filter(r => r.PlayerName).forEach(row => {
+                body.innerHTML += `<tr class="border-t border-slate-700"><td class="p-4">${row.PlayerName}</td><td class="p-4">${row.Total}</td><td class="p-4">${row.RelativeScore}</td></tr>`;
+            });
+        }
+
+        async function saveToNordicWay(data) {
+            // URL til din PHP fil på NordicWay
+            const url = 'https://DIT-DOMAENE.dk/api/save_score.php';
+            try {
+                await fetch(url, {
+                    method: 'POST',
+                    body: JSON.stringify(data)
+                });
+                console.log("Data gemt!");
+            } catch (e) {
+                console.error("Kunne ikke gemme på server");
+            }
+        }
+    </script>
+</body>
+</html>
